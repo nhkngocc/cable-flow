@@ -4,7 +4,7 @@ function vLogin(){
  const steps=[['Kiểm tra thông tin','msg'],['Hỏi lại khách','send'],['Gợi ý mã cáp','cable'],['Xác nhận & báo giá','excel']]
   .map(([t,i])=>`<li><span class="ico">${ic(i,16)}</span>${t}</li>`).join('');
  return `<div class="login">
- <div class="login-brand"><span class="brand" style="display:inline-flex"><img src="${LOGO}" alt="Logo Đông Nguyên Gia"><span><b>CableFlow</b><span>Đông Nguyên Gia</span></span></span>${themeSwitcher()}</div>
+ <div class="login-brand"><span class="brand" style="display:inline-flex"><img src="${LOGO}" alt="Logo Đông Nguyên Gia"><span><b>CableFlow</b><span>Đông Nguyên Gia</span></span></span></div>
  <div class="lpanel"><div class="lbox">
   <div class="lintro"><h1 class="sf">${APP_TITLE}</h1><span class="lline"></span><p class="mute" style="margin:12px 0 0;font-size:15px">Đông Nguyên Gia · công cụ nội bộ</p><ul>${steps}</ul></div>
   <form class="lform" id="loginForm" novalidate>

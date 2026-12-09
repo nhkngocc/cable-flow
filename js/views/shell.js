@@ -12,7 +12,7 @@ function shell(act,inner,mtitle,back){
  <nav class="side" aria-label="Điều hướng chính">${brand()}${side}
   <div class="ucard"><div class="who"><span class="avatar">${u.name.split(' ').pop()[0]}</span><span><b style="display:block">${u.name}</b><span style="font-size:12px;color:#C9D2E0">${u.role}</span></span></div>
    <div class="row" style="gap:6px"><button class="pill sm" data-act="switchRole">${ic('swap',15)}Đổi vai trò</button><button class="pill sm ghost" data-act="logout">${ic('out',15)}Đăng xuất</button></div>
-   ${themeSwitcher()}</div>
+   </div>
  </nav>
  <div style="flex:999 1 560px;min-width:0">
   <header class="mtop">${top}<span class="t sf">${mtitle||''}</span><button class="pill sm ghost" data-act="logout" aria-label="Đăng xuất" style="margin-left:auto;padding:0 10px">${ic('out',18)}</button></header>
