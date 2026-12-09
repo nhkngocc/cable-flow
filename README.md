@@ -4,22 +4,34 @@ Prototype giao diện cho Đông Nguyên Gia (COMM2592 – Digital Media Studio 
 Bản dev: dữ liệu mẫu, chưa có backend, đăng nhập không cần tài khoản.
 
 ## Chạy trên máy
-- VS Code: cài extension **Live Server**, chuột phải `index.html` → *Open with Live Server*.
-- Hoặc mở thẳng `index.html` bằng trình duyệt.
+
+Cần Node.js tương thích với phiên bản Vite trong `package.json` và pnpm.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run dev
+pnpm run build
+pnpm run preview
+```
+
+Mở URL mà Vite in ra trong terminal. `build` tạo thư mục `dist/`.
+Chạy `preview` sau khi build để kiểm tra bản build cục bộ.
+
+Dữ liệu demo lưu theo origin của trình duyệt. Dùng lại cùng hostname và cổng nếu muốn giữ cùng bộ dữ liệu giữa các lần chạy.
 
 ## Cấu trúc
 ```
-assets/logo-dng*.png  Logo DNG (bản màu cam và bản trắng)
+public/assets/logo-dng*.png  Logo DNG (bản màu cam và bản trắng)
 index.html            Khung trang, nạp CSS/JS theo thứ tự
 css/styles.css        Toàn bộ giao diện (màu, chip trạng thái, responsive)
-js/data.js            11 thông số, trạng thái, catalogue & tồn kho mẫu
-js/extract.js         Trích thông số từ tin nhắn (quy tắc, mô phỏng AI)
-js/state.js           Dữ liệu mẫu + lưu localStorage
-js/utils.js           Hàm tiện ích, chip, toast, icon
-js/recommend.js       Xếp hạng phương án cáp, kiểm tra tồn kho
-js/message.js         Soạn tin nhắn hỏi lại khách, tô sáng đoạn trích
-js/views/*.js         Từng màn hình: shell, login, list, new, workspace, admin
-js/app.js             Router (#/...) và xử lý sự kiện – nạp sau cùng
+public/js/data.js            11 thông số, trạng thái, catalogue & tồn kho mẫu
+public/js/extract.js         Trích thông số từ tin nhắn (quy tắc, mô phỏng AI)
+public/js/state.js           Dữ liệu mẫu + lưu localStorage
+public/js/utils.js           Hàm tiện ích, chip, toast, icon
+public/js/recommend.js       Xếp hạng phương án cáp, kiểm tra tồn kho
+public/js/message.js         Soạn tin nhắn hỏi lại khách, tô sáng đoạn trích
+public/js/views/*.js         Từng màn hình: shell, login, list, new, workspace, admin
+public/js/app.js             Router (#/...) và xử lý sự kiện – nạp sau cùng
 ```
 
 ## Luồng màn hình
@@ -36,4 +48,4 @@ Từ Tổng quan có thể mở Quản trị (`#/admin`) để cập nhật tồ
 - Dữ liệu lưu trong localStorage của từng trình duyệt.
 
 ## Deploy
-Mỗi lần push lên nhánh `main`, Vercel tự build lại và cập nhật link.
+Khi được duyệt triển khai, dùng `pnpm run build` để tạo output tĩnh trong `dist/`.
