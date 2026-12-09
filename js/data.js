@@ -20,10 +20,23 @@ const CAT=[
  {code:'CXV/SWA',ins:'XLPE',arm:'Sợi thép',v:'0.6/1 kV',src:'Catalogue hãng [A] · tr. 45',ug:true},
  {code:'CVV/DSTA',ins:'PVC',arm:'Băng thép',v:'0.6/1 kV',src:'Catalogue hãng [B] · tr. 18',ug:true},
  {code:'CXV',ins:'XLPE',arm:'Không',v:'0.6/1 kV',src:'Catalogue hãng [A] · tr. 30',ug:false},
- {code:'CVV',ins:'PVC',arm:'Không',v:'0.6/1 kV',src:'Catalogue hãng [B] · tr. 12',ug:false}
+ {code:'CVV',ins:'PVC',arm:'Không',v:'0.6/1 kV',src:'Catalogue hãng [B] · tr. 12',ug:false},
+ {code:'CV',ins:'PVC',arm:'Không',v:'0.6/1 kV',src:'Catalogue hãng [B] · tr. 8',ug:false,single:true}
 ];
-/* Tồn kho mẫu: khoá = mã cáp|số lõi|tiết diện. Bị thay khi Admin tải file Excel/CSV */
-const STOCK={'CXV/DSTA|4|16':820,'CXV/SWA|4|16':300,'CVV/DSTA|4|16':0,'CXV/SWA|4|50':1500,'CXV/DSTA|4|25':600};
+/* Tồn kho mẫu: khoá = mã cáp|số lõi|tiết diện. Bị thay khi Admin tải file Excel/CSV.
+   Mã không có trong bảng được coi là không có hàng (không tự sinh số tồn kho). */
+const STOCK={
+ 'CXV/DSTA|4|16':820,'CXV/SWA|4|16':300,'CVV/DSTA|4|16':0,
+ 'CXV/DSTA|4|25':600,'CXV/SWA|4|25':450,
+ 'CXV/SWA|4|50':1500,'CXV/DSTA|4|50':200,
+ 'CVV|3|95':520,'CVV/DSTA|3|95':0,
+ 'CVV|3|10':500,'CVV/DSTA|3|10':0,
+ 'CVV|3|2.5':1000,'CVV/DSTA|3|2.5':400,
+ 'CXV|4|10':1150,'CXV/DSTA|4|10':900,'CXV/SWA|4|10':0,
+ 'CV|1|6':610,
+ 'CXV|3|16':150,'CXV/DSTA|3|16':0,
+ 'CVV|2|4':0,'CVV/DSTA|2|4':350
+};
 const USERS={staff:{name:'Nguyễn Văn A',role:'Nhân viên kinh doanh'},admin:{name:'Nguyễn Văn D',role:'Quản trị'}};
 const REASONS=['Khách yêu cầu loại khác','AI trích sai thông số','Có hàng tương đương phù hợp hơn','Ưu tiên hàng sẵn kho','Khác'];
 
@@ -42,3 +55,6 @@ const FILE_OK=['application/pdf','image/png','image/jpeg','image/webp'];
 const FILE_MAX=10*1024*1024;
 /* Báo giá: mẫu tạm, chờ DNG chốt (proposal mục 10) */
 const QUOTE_DEFAULT={margin:15,vat:10};
+/* Thuế suất VAT nhân viên được chọn (theo hoá đơn áp dụng cho hàng hoá) */
+const VAT_RATES=[0,5,8,10];
+const AVAIL=['Cần đặt hàng','Có sẵn','Liên hệ xác nhận'];

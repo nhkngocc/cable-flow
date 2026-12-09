@@ -66,60 +66,103 @@ function vStep2(e){
  ${actbar(['Kiểm tra thông tin',`#/enquiry/${e.id}/1`],`<a class="pill pri" href="#/enquiry/${e.id}/3">Tiếp: Gợi ý mã cáp${ic('next',17)}</a>`)}`
 }
 
-/* ---------- Bước 3: 3 phương án ---------- */
+
+/* ---------- Bước 3: gợi ý mã cáp cho từng dòng khách yêu cầu ---------- */
+let REGEN_BUSY=false;
+const pad2=n=>String(n).padStart(2,'0');
+function stockCell(it){const s=itemStock(it);if(!s)return '<span class="mute">—</span>';
+ return `<span class="sdot ${s.state}">${STOCK_LBL[s.state]}</span><span class="rsub">${s.st.toLocaleString('vi-VN')} m${s.known?'':' · không có trong dữ liệu kho'}</span>`}
+function confirmCell(it){
+ if(it.status==='regenerating')return `<span class="rbusy" role="status"><span class="spin" aria-hidden="true"></span>Đang gợi ý lại…</span>`;
+ const s=itemStock(it);
+ if(!s||s.state!=='in')return '<span class="mute">—</span>';
+ const yes=it.status==='confirmed',no=it.status==='rejected',dis=REGEN_BUSY?'disabled':'';
+ return `<div class="yn" role="group" aria-label="Xác nhận gợi ý dòng ${pad2(it.seq)}"><button type="button" class="yes ${yes?'on':''}" data-act="itemYes" data-id="${it.id}" aria-pressed="${yes}" ${dis}>Yes</button><button type="button" class="no ${no?'on':''}" data-act="itemNo" data-id="${it.id}" aria-pressed="${no}" ${dis}>No</button></div>`
+}
+function itemRow(it){
+ const q=it.req;
+ return `<tr data-row="${it.id}"><td><b class="rt">${pad2(it.seq)}. ${esc(it.label)}</b>
+  <span class="rsub">${it.sugg?`Suggested: ${esc(it.sugg.name)}`:'Không có mã phù hợp trong catalogue'}</span>
+  <span class="rsub">Required: ${q.qty?q.qty.toLocaleString('vi-VN')+' m':'chưa có số lượng'}</span>
+  ${it.noAlt&&it.sugg?`<span class="rnote">No suitable alternative found · giữ gợi ý hiện tại</span>`:''}
+  ${it.tried.length?`<span class="rsub">Đã loại: ${it.tried.map(esc).join(', ')}</span>`:''}
+  ${it.err?`<span class="rerr" role="alert">${esc(it.err)} <button type="button" class="lnk" data-act="regenRetry" data-id="${it.id}" ${REGEN_BUSY?'disabled':''}>Thử lại</button></span>`:''}</td>
+  <td>${stockCell(it)}</td><td>${confirmCell(it)}</td></tr>`
+}
 function vStep3(e){
- const ops=options(e);
- if(!ops)return `<section class="card stack"><h2 class="sf h2">Chưa đủ thông tin để gợi ý</h2><p class="mute" style="margin:0">Cần tối thiểu <b>số lõi</b> và <b>tiết diện</b>. Quay lại bước 1–2 để bổ sung hoặc hỏi lại khách.</p><div><a class="pill pri" href="#/enquiry/${e.id}/1">${ic('back',17)}Về checklist</a></div></section>`;
- const top=ops[0],sel=e.manual?null:(e.selected||top.code),miss=reqMissing(e);
- if(!e.manual&&!e.selected){e.selected=top.code}
- const p0=pct(top.score),isSel=c=>!e.manual&&sel===c;
- const hero=`<article class="hero ${isSel(top.code)?'':'off'}"><div style="display:flex;justify-content:center">${gauge(p0,220,confColor(p0))}</div>
-  <div>${chip('Gợi ý số 1','org')}<h3 class="sf code">${top.code}</h3><p class="mute" style="margin:0 0 12px">${top.cores}×${top.size} mm² · ${top.v}</p>${crit(top)}
-   <p class="mute" style="margin:12px 0 0;font-size:12.5px;display:flex;gap:6px;align-items:center">${ic('file',14)}<a href="#" data-act="srcLink">${esc(top.src)}</a></p></div>
-  <div class="stack" style="gap:12px">${stockband(top.stock,top.qty)}<button class="pill ${isSel(top.code)?'pri':''}" data-act="pick" data-k="${top.code}" style="height:50px" ${e.decision?'disabled':''}>${isSel(top.code)?ic('check',17)+'Đã chọn':'Chọn phương án này'}</button></div></article>`;
- const alts=ops.slice(1).map((o,i)=>{const p=pct(o.score);return `<article class="alt ${isSel(o.code)?'sel':''}"><div class="row" style="flex-wrap:nowrap;gap:14px">${ring(p,70,8,confColor(p),null,'tin cậy')}<div><span class="mute" style="font-size:12px;font-weight:600">Phương án ${i+2}</span><h3 class="sf" style="font-size:23px">${o.code}</h3></div>
-  <button class="pill sm ${isSel(o.code)?'pri':''}" data-act="pick" data-k="${o.code}" style="margin-left:auto" ${e.decision?'disabled':''}>${isSel(o.code)?'Đã chọn':'Chọn'}</button></div>${stockband(o.stock,o.qty,true)}${crit(o)}</article>`}).join('');
- const needReason=e.manual||(sel&&sel!==top.code);
- const manual=e.manual||needReason?`<section class="manual">
-  ${e.manual?`<div><label class="lb" for="manualCode">Mã cáp đúng <span style="color:var(--bad)">*</span></label><input class="inp" id="manualCode" value="${esc(e.manualCode||'')}" placeholder="Ví dụ: CXV/SWA"></div>`:''}
-  <div><label class="lb" for="reason">Lý do không dùng gợi ý số 1 <span style="color:var(--bad)">*</span></label><select class="inp" id="reason"><option value="">Chọn lý do…</option>${REASONS.map(r=>`<option ${e.reason===r?'selected':''}>${r}</option>`).join('')}</select></div>
-  <p class="mute" style="margin:0;font-size:12.5px;grid-column:1/-1">Lý do được lưu cùng quyết định chốt mã cáp.</p></section>`:'';
- return `<div class="row" style="margin-bottom:18px"><h2 class="sf h2">3 phương án phù hợp nhất</h2><span class="sp"></span>${chip('AI gợi ý · nhân viên chốt','info','alert')}</div>
- ${miss.length?`<div class="note" style="margin-bottom:16px">${ic('alert',16)}Còn thiếu: ${miss.map(F=>F.l.toLowerCase()).join(', ')}. Gợi ý chỉ dựa trên thông số đã có.</div>`:''}
- ${hero}<div class="alts">${alts}</div>
- <p class="mute" style="margin:16px 0 0;font-size:13px">Không phương án nào đúng? <button class="pill sm ghost" data-act="manual" style="padding:0 6px;text-decoration:underline">${e.manual?'Huỷ nhập mã khác':'Nhập mã khác'}</button></p>${manual}
- ${actbar(['Hỏi lại khách',`#/enquiry/${e.id}/2`],e.decision?`<a class="pill pri" href="#/enquiry/${e.id}/4">Xem báo giá${ic('next',17)}</a>`:`<button class="pill pri" data-act="confirm">${ic('check',17)}Chốt mã &amp; tạo báo giá</button>`)}`
+ const items=ensureItems(e);
+ if(!items.length)return `<section class="card stack"><h2 class="sf h2">Chưa đủ thông tin để gợi ý</h2><p class="mute" style="margin:0">Cần tối thiểu <b>số lõi</b> và <b>tiết diện</b> cho từng loại cáp. Quay lại bước 1–2 để bổ sung hoặc hỏi lại khách.</p><div><a class="pill pri" href="#/enquiry/${e.id}/1">${ic('back',17)}Về checklist</a></div></section>`;
+ const rej=itemsOf(e,'rejected').length,conf=itemsOf(e,'confirmed').length,busy=REGEN_BUSY||items.some(it=>it.status==='regenerating');
+ const waiting=items.filter(it=>it.status==='pending'&&itemStock(it)&&itemStock(it).state==='in').length;
+ const regenBtn=rej||busy?`<button class="pill pri" data-act="regenerate" ${busy?'disabled':''}>${busy?'Regenerating…':`Regenerate ${rej} Suggestion${rej>1?'s':''}`}</button>`:'';
+ return `<section class="card rcard">
+  <div class="rhead"><div><h2 class="sf h2">Cable Recommendations</h2><p class="mute">${e.id} · Original item sequence</p></div><span class="mute">Round ${e.round||1}</span></div>
+  ${e.decision?`<div class="note" style="margin-bottom:12px">${ic('check',16)}Đã chốt ${conf} mã. Đổi Yes/No sẽ mở lại để chốt lại; giá đã nhập ở báo giá được giữ.</div>`:''}
+  <div class="twrap"><table class="rtab"><thead><tr><th>Cable / Suggestion</th><th>Stock</th><th>Confirm</th></tr></thead>
+  <tbody>${items.map(itemRow).join('')}</tbody></table></div>
+  <div class="rfoot"><div><b>${rej} item${rej===1?'':'s'} selected for regeneration</b><span class="rsub">${conf} confirmed · ${waiting} awaiting review</span></div>${regenBtn}</div>
+  <p class="mute" style="margin:10px 0 0;font-size:12px">Yes: chấp nhận mã gợi ý. No: loại mã này và yêu cầu gợi ý khác. Chỉ dòng còn đủ hàng mới cần xác nhận; dòng thiếu hoặc hết hàng giữ nguyên.</p></section>
+ ${actbar(['Hỏi lại khách',`#/enquiry/${e.id}/2`],e.decision?`<a class="pill pri" href="#/enquiry/${e.id}/4">Xem báo giá${ic('next',17)}</a>`:`<button class="pill pri" data-act="finalize" ${!conf||busy?'disabled':''}>${ic('check',17)}Chốt ${conf} mã &amp; tạo báo giá</button>`)}`
 }
 
-/* ---------- Bước 4: mã đã chốt + báo giá ---------- */
-function decidedItem(e){const r=req(e),code=e.decision.code,ops=options(e)||[],o=ops.find(x=>x.code===code);
- return{code,name:o?o.name:`${code} ${r.cores||'?'}×${r.size||'?'} mm²`,stock:stockOf(code,r.cores,r.size),qty:r.qty,p:o?pct(o.score):null}}
+/* ---------- Bước 4: báo giá nhiều dòng (mã đã xác nhận + mã thêm thủ công) ---------- */
+function quoteState(e){
+ const q=e.q||(e.q={cust:e.cust,vat:QUOTE_DEFAULT.vat,rows:{},manual:[],mseq:0});
+ itemsOf(e,'confirmed').forEach(it=>{if(!q.rows[it.id])q.rows[it.id]={qty:it.req.qty||'',unit:'m',cost:'',margin:QUOTE_DEFAULT.margin,note:''}});
+ return q}
+function quoteLines(e){
+ const q=quoteState(e);
+ const ai=itemsOf(e,'confirmed').sort((a,b)=>a.seq-b.seq).map(it=>({kind:'ai',id:it.id,it,code:it.conf.code,desc:it.conf.name,...q.rows[it.id]}));
+ return [...ai,...q.manual.map(m=>({kind:'m',...m,desc:m.code}))]}
+const num=v=>(v===''||v==null)?NaN:Number(String(v).replace(/\s/g,'').replace(',','.'));
+/* Giá bán = giá vốn × (1 + LN/100), làm tròn đến đồng; thành tiền = giá bán × số lượng (làm tròn đến đồng) */
+function lineCalc(r){const qty=num(r.qty),cost=num(r.cost),m=num(r.margin),ok=qty>0&&cost>0&&m>=0;
+ const unit=ok?Math.round(cost*(1+m/100)):null;return{ok,unit,line:ok?Math.round(unit*qty):null}}
+function quoteTotals(e){const L=quoteLines(e);let sub=0,miss=0;L.forEach(r=>{const c=lineCalc(r);if(c.ok)sub+=c.line;else miss++});
+ const rate=+e.q.vat,vat=Math.round(sub*rate/100);return{L,sub,rate,vat,total:sub+vat,miss,complete:L.length>0&&miss===0}}
+function validateQuote(e){const errs=[],{L}=quoteTotals(e);
+ if(!L.length)errs.push('Báo giá chưa có dòng nào.');
+ if(!String(e.q.cust||'').trim())errs.push('Thiếu tên khách hàng.');
+ L.forEach((r,i)=>{const n='Dòng '+pad2(i+1);
+  if(!String(r.code||'').trim())errs.push(n+': thiếu mã cáp.');
+  if(!(num(r.qty)>0))errs.push(n+': số lượng phải lớn hơn 0.');
+  if(!String(r.unit||'').trim())errs.push(n+': thiếu đơn vị tính.');
+  if(!(num(r.cost)>0))errs.push(n+': chưa nhập giá vốn.');
+  if(!(num(r.margin)>=0))errs.push(n+': lợi nhuận không hợp lệ.')});
+ return errs}
+const qin=(r,k,extra='')=>`<input class="qin" data-qr="${k}" data-rid="${r.id}" data-kind="${r.kind}" value="${esc(r[k]??'')}" ${extra}>`;
+function stockWarn(r){if(r.kind!=='ai')return '';const s=stockOf(r.code,r.it.req.cores,r.it.req.size),n=num(r.qty);
+ return n>s?`<span class="rerr">Vượt tồn kho: còn ${s.toLocaleString('vi-VN')} m</span>`:''}
+function quoteRow(r,i){const c=lineCalc(r),n=pad2(i+1);
+ const desc=r.kind==='ai'?`<b class="rt">${n}. ${esc(r.desc)}</b><span class="rsub">AI suggestion confirmed</span><span id="qw-${r.id}">${stockWarn(r)}</span>`
+  :`<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="rt">${n}.</span>${qin(r,'code','placeholder="Nhập mã cáp" aria-label="Mã cáp dòng '+n+'"')}</div>
+   <span class="rsub">Manual item · <select class="qsel" data-qr="avail" data-rid="${r.id}" data-kind="m" aria-label="Tình trạng hàng dòng ${n}">${AVAIL.map(a=>`<option ${r.avail===a?'selected':''}>${a}</option>`).join('')}</select></span>`;
+ return `<tr data-qrow="${r.id}"><td class="qdesc">${desc}</td>
+  <td>${qin(r,'qty','inputmode="decimal" aria-label="Số lượng dòng '+n+'"')}</td>
+  <td>${qin(r,'unit','aria-label="Đơn vị dòng '+n+'"')}</td>
+  <td>${qin(r,'cost','inputmode="numeric" placeholder="Nhập giá" aria-label="Giá vốn dòng '+n+'"')}</td>
+  <td>${qin(r,'margin','inputmode="decimal" aria-label="Lợi nhuận trên giá vốn dòng '+n+'"')}</td>
+  <td class="num" id="qs-${r.id}">${c.ok?c.unit.toLocaleString('vi-VN'):'—'}</td>
+  <td class="num" id="ql-${r.id}">${c.ok?vnd(c.line):'—'}</td>
+  <td>${qin(r,'note','placeholder="Ghi chú" aria-label="Ghi chú dòng '+n+'"')}</td>
+  <td>${r.kind==='m'?`<button type="button" class="xbtn" data-act="qDel" data-id="${r.id}" aria-label="Xoá dòng ${n}">${ic('x',15)}</button>`:''}</td></tr>`}
+function qtotHTML(e){const t=quoteTotals(e),f=v=>t.complete?vnd(v):'—';
+ return `<dl class="qtot"><dt>Subtotal</dt><dd>${f(t.sub)}</dd>
+  <dt><label for="qVat">VAT</label> <select class="qsel" id="qVat" aria-label="Thuế suất VAT">${VAT_RATES.map(v=>`<option value="${v}" ${t.rate===v?'selected':''}>${v}%</option>`).join('')}</select></dt><dd>${f(t.vat)}</dd>
+  <dt class="tt">Total</dt><dd class="tt">${f(t.total)}</dd></dl>
+  ${t.miss&&t.L.length?`<p class="mute" style="text-align:right;margin:6px 0 0;font-size:12px">Còn ${t.miss} dòng chưa đủ số lượng hoặc giá vốn, chưa tính tổng.</p>`:''}`}
 function vStep4(e){
- if(!e.decision)return `<section class="card stack"><h2 class="sf h2">Chưa chốt mã cáp</h2><p class="mute" style="margin:0">Chọn một phương án ở bước 3 rồi bấm “Chốt mã &amp; tạo báo giá”.</p><div><a class="pill pri" href="#/enquiry/${e.id}/3">${ic('back',17)}Về gợi ý mã cáp</a></div></section>`;
- const d=e.decision,it=decidedItem(e),[sk,,st]=stockInfo(it.stock,it.qty);
- const chosen=`<section class="chosen"><span class="ico">${ic('check',22,'#14233C',2.8)}</span><div><span style="font-size:12.5px;opacity:.8">Mã cáp đã chốt · ${d.matched?'gợi ý số 1':'đã sửa gợi ý'} · ${esc(d.by)}, ${esc(d.t)}</span><b class="sf" style="display:block;font-size:26px;line-height:1.15">${esc(it.name)}</b></div>
-  <span class="row" style="margin-left:auto;gap:8px">${chip(st,sk,sk==='ok'?'check':'alert')}${it.p!=null?chip('Tin cậy '+it.p+'%','info','cable'):''}<button class="pill sm" data-act="reopen" style="color:#fff;border-color:#4A5A78">Đổi mã</button></span></section>`;
- return `<div class="stack">${chosen}${quoteBlock(e,it)}</div>${actbar(['Gợi ý mã cáp',`#/enquiry/${e.id}/3`],`<a class="pill pri" href="#/enquiries">Hoàn tất${ic('next',17)}</a>`)}`
-}
-function quoteBlock(e,it){
- if(it.stock===0)return `<section class="card"><h2 class="sf" style="font-size:20px">Báo giá</h2><div class="ferr">! Mã ${esc(it.code)} hiện không có trong kho. Theo phạm vi MVP, chỉ tạo báo giá cho hàng có sẵn.</div></section>`;
- const qf=e.qf||(e.qf=e.quote?{qty:e.quote.qty,cost:e.quote.cost,margin:e.quote.margin,vat:e.quote.vat}:{qty:it.qty||'',cost:'',margin:QUOTE_DEFAULT.margin,vat:QUOTE_DEFAULT.vat});
- const f=(id,k,l,extra='')=>`<div><label class="lb" for="${id}">${l}</label><input class="inp" id="${id}" data-q="${k}" type="number" min="0" value="${esc(qf[k])}" ${extra}></div>`;
- return `<section class="card">
-  <div class="row" style="margin-bottom:14px"><h2 class="sf" style="font-size:20px">Báo giá</h2><span class="sp"></span>${chip('Chỉ hàng có sẵn','ok','box')}${e.quote?chip('Đã tạo '+e.quote.no,'info','check'):''}</div>
-  <div class="qgrid" style="margin-bottom:16px">${f('qQty','qty','Số lượng (m)')}${f('qCost','cost','Giá vốn (đ/m)','step="1000" placeholder="Nhập giá vốn"')}${f('qMargin','margin','Lợi nhuận (%)')}
-   <div><label class="lb" for="qVat">VAT</label><select class="inp" id="qVat" data-q="vat">${[8,10].map(v=>`<option value="${v}" ${+qf.vat===v?'selected':''}>${v}%</option>`).join('')}</select></div></div>
-  <div id="qcalc">${qcalcHTML(e,qf,it)}</div>
-  <p class="mute" style="margin:10px 0 0;font-size:12.5px;display:flex;gap:8px;align-items:flex-start">${ic('excel',16)}Ô màu cam là công thức: sửa số lượng hoặc đơn giá trong Excel, thành tiền và tổng tự tính lại. Giá vốn do nhân viên nhập; AI không tham gia bước này.</p>
-  <div class="row" style="margin-top:16px"><button class="pill org" data-act="qXlsx">${ic('excel',17)}Xuất Excel</button><button class="pill" data-act="qPdf">${ic('file',17)}Xuất PDF</button></div></section>`
-}
-function qcalcHTML(e,qf,it){
- const q={qty:+qf.qty||0,cost:+qf.cost||0,margin:+qf.margin||0,vat:+qf.vat||0},c=quoteCalc(q),over=q.qty>it.stock;
- const n=v=>q.cost?Math.round(v).toLocaleString('vi-VN'):'—';
- const rows=[['','A','B','C','D','E','F'],['1','BÁO GIÁ','','','','',''],['2','Khách hàng',e.cust,'','','',''],['4','STT','Mô tả','ĐVT','Số lượng','Đơn giá','Thành tiền'],
-  ['5','1',it.name,'m',String(q.qty||'—'),n(c.unit),'=D5*E5'],['7','','','','','Cộng','=F5'],['8','','','','',`VAT ${q.vat}%`,'=F7*'+q.vat+'%'],['9','','','','','Tổng cộng','=F7+F8']];
- const sheet=`<div class="sheet"><table>${rows.map((r,ri)=>`<tr>${r.map((v,ci)=>`<td class="${ri===0||ci===0?'h':''} ${v.startsWith('=')?'f':''} ${ci>=4&&ri>3?'n':''}" ${ri===1||ri===3?'style="font-weight:700"':''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
- return `${over?`<div class="ferr" style="margin:0 0 10px">! Số lượng ${q.qty} m vượt tồn kho ${it.stock} m. Chỉ báo giá phần có sẵn.</div>`:''}
- <div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:end"><div><p class="lb">Xem trước file Excel</p>${sheet}</div>
- <dl class="qsum"><dt>Đơn giá bán</dt><dd>${q.cost?vnd(c.unit)+'/m':'—'}</dd><dt>Thành tiền</dt><dd>${q.cost?vnd(c.sub):'—'}</dd><dt>VAT ${q.vat}%</dt><dd>${q.cost?vnd(c.tax):'—'}</dd><dt><b>Tổng cộng</b></dt><dd><b>${q.cost?vnd(c.total):'—'}</b></dd></dl></div>`
+ ensureItems(e);
+ if(!e.decision)return `<section class="card stack"><h2 class="sf h2">Chưa chốt mã cáp</h2><p class="mute" style="margin:0">Ở bước 3, chọn Yes cho các mã đúng rồi bấm “Chốt mã &amp; tạo báo giá”.</p><div><a class="pill pri" href="#/enquiry/${e.id}/3">${ic('back',17)}Về gợi ý mã cáp</a></div></section>`;
+ const q=quoteState(e),L=quoteLines(e),nm=q.manual.length;
+ return `<section class="card rcard">
+  <div class="rhead"><div><h2 class="sf h2">Báo giá</h2><p class="mute" id="qcount">${L.length} dòng sản phẩm · ${nm} mã thêm thủ công</p></div>${e.quote?chip('Đã xuất '+e.quote.no,'info','check'):chip('Quotation','na')}</div>
+  <label class="lb" for="qCust">Khách hàng</label><input class="inp" id="qCust" value="${esc(q.cust)}" style="margin-bottom:14px">
+  <div class="twrap"><table class="rtab qtab"><thead><tr><th>Mã cáp / Mô tả</th><th>SL</th><th>ĐVT</th><th>Giá vốn (đ/ĐVT)</th><th title="Lợi nhuận tính trên giá vốn (markup), không phải biên lợi nhuận gộp">LN trên giá vốn (%)</th><th>Giá bán (đ/ĐVT)</th><th>Thành tiền</th><th>Ghi chú</th><th><span class="vh">Xoá</span></th></tr></thead>
+  <tbody>${L.map(quoteRow).join('')}</tbody></table></div>
+  <button class="pill sm" data-act="qAdd" style="margin-top:10px">${ic('plus',15)}Add Cable</button>
+  <div class="qfoot"><p class="mute" style="margin:0;font-size:12px;max-width:420px">Giá bán = giá vốn × (1 + LN/100), làm tròn đến đồng. Giá vốn và % lợi nhuận chỉ dùng nội bộ, không xuất ra file gửi khách.</p><div id="qtotWrap">${qtotHTML(e)}</div></div>
+  <div id="qerr"></div>
+  <div class="row" style="margin-top:16px"><button class="pill org" data-act="qXlsx">${ic('excel',17)}Xuất Excel</button><button class="pill" data-act="qPdf">${ic('file',17)}Xuất PDF</button></div></section>
+ ${actbar(['Gợi ý mã cáp',`#/enquiry/${e.id}/3`],`<a class="pill pri" href="#/enquiries">Hoàn tất${ic('next',17)}</a>`)}`
 }

@@ -10,9 +10,12 @@ function req(e){
   qty:parseInt((g('qty').match(/\d+/)||[])[0])||null}
 }
 function stockKey(code,c,s){return `${String(code).toUpperCase().replace(/\s+/g,'')}|${c}|${Number(s)}`}
-/* Tồn kho lấy từ file Admin tải lên. Với dữ liệu mẫu, mã không có trong bảng được sinh số giả để demo */
-function stockOf(code,c,s){const k=stockKey(code,c,s),m=S.stock.map;if(k in m)return m[k];if(!S.stock.sample)return 0;
- let h=7;for(const ch of k)h=(h*31+ch.charCodeAt(0))%9973;return[0,150,300,500,900,1500,2400][h%7]}
+/* Tồn kho lấy từ dữ liệu tồn kho (mẫu hoặc file Admin tải lên). Không có dòng = 0 m, không tự sinh số */
+function stockOf(code,c,s){const m=S.stock.map,k=stockKey(code,c,s);return k in m?m[k]:0}
+function stockKnown(code,c,s){return stockKey(code,c,s) in S.stock.map}
+/* Trạng thái kho của một dòng: in = đủ hàng, short = thiếu, out = hết hàng */
+function stockState(stock,qty){return stock<=0?'out':(qty&&stock<qty)?'short':'in'}
+const STOCK_LBL={in:'In Stock',short:'Insufficient',out:'Out of Stock'};
 const ruleOn=id=>{const x=S.rules.find(r=>r.id===id);return !!(x&&x.active)};
 function options(e){
  const r=req(e);if(!r.cores||!r.size)return null;

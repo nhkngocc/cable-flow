@@ -36,18 +36,31 @@ const A={
   toast(n?`Đã cập nhật ${n} thông số. Kiểm tra các ô màu cam ở bước 1.`:nf?'Đã lưu file trả lời. Bản dev chưa đọc nội dung file, hãy điền checklist thủ công.':'Không nhận ra thông số mới. Hãy nhập tay vào checklist.')},
  rfileDel(b){REPLY.files.splice(+b.dataset.i,1);$('#rfiles').innerHTML=replyFilesHTML()},
  nfileDel(b){NEW.files.splice(+b.dataset.i,1);$('#nfiles').innerHTML=newFilesHTML()},
- pick(b){const e=curE();e.selected=b.dataset.k;e.manual=false;e.reason='';save();rerender()},
- manual(){const e=curE();e.manual=!e.manual;if(e.manual)e.selected=null;e.reason='';save();rerender();if(e.manual)$('#manualCode').focus()},
+ /* ----- Bước 3: Yes/No từng dòng và gợi ý lại theo lô ----- */
+ itemYes(b){const e=curE(),it=e.items.find(x=>x.id===b.dataset.id);if(!it||REGEN_BUSY)return;
+  const st=itemStock(it);if(!st||st.state!=='in')return;
+  if(it.status==='confirmed'){it.status='pending';it.conf=null}
+  else{it.status='confirmed';it.err='';it.conf={code:it.sugg.code,name:it.sugg.name,by:USERS[S.user.r].name,t:now()}}
+  touchItems(e);save();rerender()},
+ itemNo(b){const e=curE(),it=e.items.find(x=>x.id===b.dataset.id);if(!it||REGEN_BUSY)return;
+  if(it.status==='rejected'){it.status='pending';it.err=''}else{it.status='rejected';it.conf=null;it.noAlt=false}
+  touchItems(e);save();rerender()},
+ regenerate(){const e=curE();runRegen(e,itemsOf(e,'rejected').map(x=>x.id))},
+ regenRetry(b){const e=curE();runRegen(e,[b.dataset.id])},
+ finalize(){const e=curE(),conf=itemsOf(e,'confirmed');
+  if(!conf.length){toast('Hãy chọn Yes cho ít nhất một mã cáp');return}
+  if(REGEN_BUSY||e.items.some(x=>x.status==='regenerating')){toast('Đang gợi ý lại, chờ hoàn tất rồi chốt');return}
+  const codes=conf.sort((a,b)=>a.seq-b.seq).map(x=>x.conf.code);
+  e.decision={codes,matched:conf.every(x=>!x.tried.length),by:USERS[S.user.r].name,t:now()};e.status='done';e.itemsLocked=true;
+  e.hist.push({t:now(),x:'Chốt '+codes.length+' mã cáp: '+codes.join(', ')});
+  save();location.hash=`#/enquiry/${e.id}/4`;toast(`Đã chốt ${codes.length} mã. Nhập giá vốn để tạo báo giá.`)},
  srcLink(b,ev){ev.preventDefault();toast('Bản dev: liên kết tới trang catalogue sẽ có khi nạp tài liệu thật')},
- confirm(){const e=curE(),ops=options(e),top=ops[0].code;
-  const code=e.manual?($('#manualCode').value||'').trim().toUpperCase():e.selected;
-  if(!code){toast(e.manual?'Hãy nhập mã cáp đúng':'Hãy chọn một phương án trước');if(e.manual)$('#manualCode').focus();return}
-  const reason=($('#reason')||{}).value||'';const matched=!e.manual&&code===top;
-  if(!matched&&!reason){toast('Hãy chọn lý do không dùng phương án 1');$('#reason').focus();return}
-  e.reason=reason;e.status='done';e.selected=code;e.decision={code,top,matched,reason,by:USERS[S.user.r].name,t:now()};e.qf=null;e.quote=null;
-  e.hist.push({t:now(),x:'Xác nhận mã cáp '+code+(matched?'':' (sửa đề xuất)')});
-  save();location.hash=`#/enquiry/${e.id}/4`;toast('Đã chốt mã '+code+'. Nhập giá vốn để tạo báo giá.')},
- reopen(){const e=curE();e.status='ready';e.decision=null;e.quote=null;e.qf=null;e.manual=false;e.hist.push({t:now(),x:'Đổi mã cáp đã chốt'});save();location.hash=`#/enquiry/${e.id}/3`},
+ /* ----- Bước 4: báo giá ----- */
+ qAdd(){const e=curE(),q=quoteState(e);const id='M-'+(++q.mseq);
+  q.manual.push({id,code:'',qty:'',unit:'m',cost:'',margin:QUOTE_DEFAULT.margin,note:'',avail:AVAIL[0]});save();rerender();
+  const el=document.querySelector(`[data-rid="${id}"][data-qr="code"]`);if(el)el.focus()},
+ qDel(b){const e=curE(),q=quoteState(e),i=q.manual.findIndex(m=>m.id===b.dataset.id);if(i<0)return;
+  q.manual.splice(i,1);save();rerender();toast('Đã xoá dòng thêm thủ công')},
  qXlsx(){const e=curE();if(makeQuote(e))exportXlsx(e)},qPdf(){const e=curE();if(makeQuote(e))printQuote(e)},
  stockTpl(){download('mau-ton-kho.csv',new Blob(['\ufeffma_cap,so_loi,tiet_dien,ton_kho_m\nCXV/DSTA,4,16,820\nCXV/SWA,4,16,300\nCVV,3,10,500\n'],{type:'text/csv'}))},
  admTab(b){ADM_TAB=b.dataset.k;STOCK_ERR=[];rerender()},
@@ -61,12 +74,12 @@ document.addEventListener('input',ev=>{const t=ev.target;
  else if(t.id==='draft'){const e=curE();e.draft=t.value;save()}
  else if(t.id==='ncust')NEW.cust=t.value;else if(t.id==='ncontact')NEW.contact=t.value;else if(t.id==='nmsg')NEW.msg=t.value;
  else if(t.id==='reply')REPLY.x=t.value;
- else if(t.id==='manualCode'){const e=curE();e.manualCode=t.value}
- else if(t.dataset.q){const e=curE();e.qf[t.dataset.q]=t.value;save();$('#qcalc').innerHTML=qcalcHTML(e,e.qf,decidedItem(e))}});
+ else if(t.id==='qCust'){const e=curE();quoteState(e).cust=t.value;save()}
+ else if(t.dataset.qr){qInput(t)}});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.dataset.field){const e=curE(),x=e.f[t.dataset.field],v=t.value.trim();x.v=v;x.st=v?'ok':'miss';x.src='';e.draft=null;recompute(e);save();rerender()}
- else if(t.id==='reason'){const e=curE();e.reason=t.value;save()}
- else if(t.id==='qVat'){const e=curE();e.qf.vat=t.value;save();$('#qcalc').innerHTML=qcalcHTML(e,e.qf,decidedItem(e))}
+ else if(t.id==='qVat'){const e=curE();quoteState(e).vat=+t.value;save();$('#qtotWrap').innerHTML=qtotHTML(e)}
+ else if(t.dataset.qr==='avail'){qInput(t)}
  else if(t.id==='nfile'){const r=checkFiles(t.files);NEW.files.push(...r.ok);NEW.bad=r.bad;t.value='';$('#nfiles').innerHTML=newFilesHTML()}
  else if(t.id==='rfile'){const r=checkFiles(t.files);REPLY.files.push(...r.ok);REPLY.bad=r.bad;t.value='';$('#rfiles').innerHTML=replyFilesHTML()}
  else if(t.id==='stockFile'){const f=t.files[0];t.value='';if(f)importStock(f)}
@@ -106,35 +119,74 @@ async function importStock(file){
  }catch(err){STOCK_ERR=[err.message];rerender()}
 }
 
-/* ===== Báo giá: tạo từ form, xuất Excel (có công thức) và PDF ===== */
-function makeQuote(e){const it=decidedItem(e),q=e.qf,qty=+q.qty,cost=+q.cost;
- if(!(qty>0)){toast('Hãy nhập số lượng');$('#qQty').focus();return false}
- if(!(cost>0)){toast('Hãy nhập giá vốn');$('#qCost').focus();return false}
- if(qty>it.stock){toast(`Chỉ báo giá hàng có sẵn: tồn kho còn ${it.stock} m`);$('#qQty').focus();return false}
- const first=!e.quote;
- e.quote={no:'BG-'+e.id.slice(3),t:now(),by:USERS[S.user.r].name,code:it.name,qty,cost,margin:+q.margin||0,vat:+q.vat};
+/* ===== Gợi ý lại theo lô: chỉ gửi các dòng bị loại, chỉ áp kết quả vào đúng các dòng đó ===== */
+function touchItems(e){e.itemsLocked=true;if(e.decision){e.decision=null;e.status='ready';e.hist.push({t:now(),x:'Mở lại để chốt mã'})}}
+async function runRegen(e,ids){
+ if(REGEN_BUSY)return;
+ const batch=e.items.filter(x=>ids.includes(x.id)&&x.status==='rejected');
+ if(!batch.length)return;
+ /* Mã đang bị loại được thêm vào lịch sử để không gợi ý lại */
+ batch.forEach(x=>{if(x.sugg&&!x.tried.includes(x.sugg.code))x.tried.push(x.sugg.code);x.status='regenerating';x.err=''});
+ touchItems(e);REGEN_BUSY=true;save();rerender();
+ const sent=new Set(batch.map(x=>x.id));let ok=0,none=0,fail=0;
+ try{
+  const res=await RecAPI.regenerate({enquiryId:e.id,items:batch.map(x=>({id:x.id,requirement:x.req,rejected:[...x.tried]}))});
+  const got=new Map((res&&res.results||[]).filter(r=>sent.has(r.id)).map(r=>[r.id,r]));
+  batch.forEach(x=>{
+   if(x.status!=='regenerating')return;/* không ghi đè dòng đã thay đổi */
+   const r=got.get(x.id);
+   if(!r||r.error){x.status='rejected';x.err=(r&&r.error)||'Không nhận được kết quả cho dòng này.';fail++;return}
+   const c=r.suggestion&&CAT.find(k=>k.code===r.suggestion.code);
+   if(r.suggestion&&(!c||x.tried.includes(c.code)||!techValid(c,x.req))){x.status='rejected';x.err='Gợi ý trả về không hợp lệ với yêu cầu kỹ thuật.';fail++;return}
+   if(!c){x.status='pending';x.noAlt=true;x.tried=x.tried.filter(t=>t!==(x.sugg&&x.sugg.code));none++;return}
+   x.sugg=suggOf(c.code,x.req);x.status='pending';x.noAlt=false;x.err='';x.rounds++;ok++});
+  if(ok)e.round=(e.round||1)+1;
+  e.hist.push({t:now(),x:`Gợi ý lại ${batch.length} dòng: ${ok} mã mới${none?`, ${none} không có phương án khác`:''}${fail?`, ${fail} lỗi`:''}`});
+ }catch(err){
+  batch.forEach(x=>{if(x.status==='regenerating'){x.status='rejected';x.err='Không gọi được dịch vụ gợi ý: '+err.message}});fail=batch.length;
+ }finally{REGEN_BUSY=false;save();if(curE()===e)rerender()}
+ toast(fail?`Có ${fail} dòng lỗi. Bấm “Thử lại” ở dòng đó.`:none&&!ok?'Không tìm được phương án khác phù hợp.':`Đã có ${ok} gợi ý mới. Kiểm tra và chọn Yes/No.`);
+}
+
+/* ===== Báo giá: nhập liệu, kiểm tra, xuất Excel (có công thức) và PDF ===== */
+function qInput(t){const e=curE(),q=quoteState(e),id=t.dataset.rid,k=t.dataset.qr;
+ const row=t.dataset.kind==='ai'?q.rows[id]:q.manual.find(m=>m.id===id);if(!row)return;
+ row[k]=t.value;save();
+ const r=quoteLines(e).find(x=>x.id===id),c=lineCalc(r);
+ const s=$('#qs-'+id),l=$('#ql-'+id),w=$('#qw-'+id);
+ if(s)s.textContent=c.ok?c.unit.toLocaleString('vi-VN'):'—';if(l)l.textContent=c.ok?vnd(c.line):'—';if(w)w.innerHTML=stockWarn(r);
+ $('#qtotWrap').innerHTML=qtotHTML(e);$('#qerr').innerHTML=''}
+function makeQuote(e){quoteState(e);const errs=validateQuote(e);
+ if(errs.length){$('#qerr').innerHTML=`<div class="ferr" role="alert">${errs.map(x=>`<div>! ${esc(x)}</div>`).join('')}</div>`;toast('Báo giá chưa đủ thông tin để xuất');return false}
+ const first=!e.quote;e.quote={no:'BG-'+e.id.slice(3),t:now(),by:USERS[S.user.r].name};
  if(first)e.hist.push({t:now(),x:'Tạo báo giá '+e.quote.no});save();rerender();return true}
+/* Dòng xuất cho khách: không có giá vốn và % lợi nhuận */
+function exportLines(e){return quoteTotals(e).L.map((r,i)=>{const c=lineCalc(r);
+ const note=[r.kind==='m'?r.avail:'',r.note].map(x=>String(x||'').trim()).filter(Boolean).join(' · ');
+ return{stt:i+1,desc:r.kind==='ai'?r.desc:String(r.code).trim(),unit:String(r.unit).trim(),qty:num(r.qty),price:c.unit,line:c.line,note}})}
 async function exportXlsx(e){
- try{const X=await loadXLSX(),q=e.quote,c=quoteCalc(q),u=Math.round(c.unit);
-  const aoa=[['BÁO GIÁ'],['Số',q.no],['Ngày',q.t],['Khách hàng',e.cust],['Người liên hệ',e.contact],['Mã yêu cầu',e.id],['Người lập',q.by],[],
-   ['STT','Mô tả','ĐVT','Số lượng','Đơn giá (đ)','Thành tiền (đ)'],[1,q.code,'m',q.qty,u,null],[],
-   ['','','','','Cộng',null],['','','','VAT',q.vat/100,null],['','','','','Tổng cộng',null],[],
-   ['Sửa số lượng (D10), đơn giá (E10) hoặc VAT (E13): thành tiền và tổng tự tính lại.'],['Mẫu báo giá tạm (bản dev) – điều khoản và mẫu chính thức chờ Đông Nguyên Gia chốt.']];
+ try{const X=await loadXLSX(),q=e.quote,t=quoteTotals(e),L=exportLines(e);
+  const head=[['BÁO GIÁ'],['Số',q.no],['Ngày',q.t],['Khách hàng',e.q.cust],['Người liên hệ',e.contact],['Mã yêu cầu',e.id],['Người lập',q.by],[],
+   ['STT','Mã cáp / Mô tả','ĐVT','Số lượng','Đơn giá (đ)','Thành tiền (đ)','Ghi chú']];
+  const r0=head.length+1,rN=r0+L.length-1,rSub=rN+2,rVat=rSub+1,rTot=rSub+2;
+  const aoa=[...head,...L.map(x=>[x.stt,x.desc,x.unit,x.qty,x.price,null,x.note]),[],
+   ['','','','','Cộng',null],['','','','VAT',t.rate/100,null],['','','','','Tổng cộng',null],[],
+   ['Sửa số lượng (cột D), đơn giá (cột E) hoặc VAT (ô E'+rVat+'): thành tiền và tổng tự tính lại.'],['Mẫu báo giá tạm (bản dev) – điều khoản và mẫu chính thức chờ Đông Nguyên Gia chốt.']];
   const ws=X.utils.aoa_to_sheet(aoa);
-  ws['F10']={t:'n',f:'D10*E10',z:'#,##0'};ws['F12']={t:'n',f:'SUM(F10:F10)',z:'#,##0'};ws['F13']={t:'n',f:'F12*E13',z:'#,##0'};ws['F14']={t:'n',f:'F12+F13',z:'#,##0'};
-  ws['E10'].z='#,##0';ws['E13'].z='0%';
-  ws['!cols']=[{wch:14},{wch:40},{wch:6},{wch:10},{wch:16},{wch:18}];
+  for(let r=r0;r<=rN;r++){ws['F'+r]={t:'n',f:`ROUND(D${r}*E${r},0)`,z:'#,##0'};ws['E'+r].z='#,##0'}
+  ws['F'+rSub]={t:'n',f:`SUM(F${r0}:F${rN})`,z:'#,##0'};ws['F'+rVat]={t:'n',f:`ROUND(F${rSub}*E${rVat},0)`,z:'#,##0'};ws['F'+rTot]={t:'n',f:`F${rSub}+F${rVat}`,z:'#,##0'};ws['E'+rVat].z='0%';
+  ws['!cols']=[{wch:6},{wch:40},{wch:6},{wch:10},{wch:14},{wch:16},{wch:28}];
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Bao gia');X.writeFile(wb,q.no+'.xlsx');toast('Đã tải '+q.no+'.xlsx');
  }catch(err){toast('Không tạo được file Excel: '+err.message)}
 }
 function printQuote(e){
- const q=e.quote,c=quoteCalc(q);
- const info=[['Ngày',q.t],['Khách hàng',e.cust],['Người liên hệ',e.contact],['Mã yêu cầu',e.id],['Người lập',q.by]];
+ const q=e.quote,t=quoteTotals(e),L=exportLines(e),f=n=>Math.round(n).toLocaleString('vi-VN');
+ const info=[['Ngày',q.t],['Khách hàng',e.q.cust],['Người liên hệ',e.contact],['Mã yêu cầu',e.id],['Người lập',q.by]];
  $('#print').innerHTML=`<div class="pq"><div class="pqh"><div style="display:flex;align-items:center;gap:14px"><img src="${LOGO}" alt="Logo Đông Nguyên Gia"><div><b>Đông Nguyên Gia</b><div>Nhập khẩu và phân phối cáp điện</div></div></div><div class="pqt">BÁO GIÁ<div>${esc(q.no)}</div></div></div>
   <table class="pqi">${info.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>
-  <table class="pql"><thead><tr><th>STT</th><th>Mô tả</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá (đ)</th><th>Thành tiền (đ)</th></tr></thead>
-  <tbody><tr><td>1</td><td>${esc(q.code)}</td><td>m</td><td>${q.qty}</td><td>${Math.round(c.unit).toLocaleString('vi-VN')}</td><td>${Math.round(c.sub).toLocaleString('vi-VN')}</td></tr></tbody>
-  <tfoot><tr><td colspan="5">Cộng</td><td>${vnd(c.sub)}</td></tr><tr><td colspan="5">VAT ${q.vat}%</td><td>${vnd(c.tax)}</td></tr><tr class="tt"><td colspan="5">Tổng cộng</td><td>${vnd(c.total)}</td></tr></tfoot></table>
+  <table class="pql"><thead><tr><th>STT</th><th>Mã cáp / Mô tả</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá (đ)</th><th>Thành tiền (đ)</th><th>Ghi chú</th></tr></thead>
+  <tbody>${L.map(x=>`<tr><td>${x.stt}</td><td>${esc(x.desc)}</td><td>${esc(x.unit)}</td><td>${x.qty.toLocaleString('vi-VN')}</td><td>${f(x.price)}</td><td>${f(x.line)}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="5">Cộng</td><td>${vnd(t.sub)}</td><td></td></tr><tr><td colspan="5">VAT ${t.rate}%</td><td>${vnd(t.vat)}</td><td></td></tr><tr class="tt"><td colspan="5">Tổng cộng</td><td>${vnd(t.total)}</td><td></td></tr></tfoot></table>
   <p class="pqn">Mẫu báo giá tạm (bản dev). Điều khoản và mẫu chính thức chờ Đông Nguyên Gia chốt.</p></div>`;
  setTimeout(()=>window.print(),300);
 }

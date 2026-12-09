@@ -277,3 +277,53 @@ textarea.inp{height:auto;padding:14px 16px;line-height:1.55;resize:vertical}
  .pqn{margin-top:18px;font-size:9pt;color:#555}
  @page{size:A4;margin:12mm}
 }
+
+/* ===== Gợi ý mã cáp theo dòng + báo giá nhiều dòng: bảng tối giản, đường kẻ mảnh ===== */
+.rcard{padding:20px 22px}
+.rhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.rhead p{margin:4px 0 0;font-size:13px}
+.twrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.rtab{width:100%;border-collapse:collapse;font-size:13.5px}
+.rtab th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink);text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.rtab td{padding:12px 12px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.rtab .rt{display:block;font-weight:600}
+.rsub{display:block;color:var(--mute);font-size:12.5px;margin-top:3px}
+.rnote{display:block;font-size:12.5px;margin-top:4px;color:var(--warn)}
+.rerr{display:block;font-size:12.5px;margin-top:4px;color:var(--bad)}
+.lnk{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.sdot{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.sdot::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.sdot.in{color:var(--ok)}.sdot.short{color:var(--warn)}.sdot.out{color:var(--bad)}
+.yn{display:inline-flex;gap:6px}
+.yn button{height:30px;min-width:46px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.yn button:hover{border-color:var(--mute)}
+.yn .yes.on{background:var(--ok-bg);border-color:var(--ok);color:var(--ok);font-weight:600}
+.yn .no.on{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);font-weight:600}
+.yn button[disabled]{opacity:.5;cursor:not-allowed}
+.rbusy{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.rfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px}
+.qtab{min-width:960px}
+.qtab td{padding:8px 8px 8px 0;vertical-align:middle}
+.qtab .qdesc{min-width:220px}
+.qin{width:100%;min-width:64px;height:34px;border:1px solid var(--line);border-radius:999px;padding:0 12px;font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+.qin[data-qr=unit]{min-width:48px;max-width:64px}
+.qin[data-qr=note]{min-width:120px}
+.qin:focus,.qsel:focus{outline:2px solid var(--mute);outline-offset:1px}
+.qsel{height:28px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font:inherit;font-size:12.5px;background:#fff;color:var(--ink)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.xbtn{width:30px;height:30px;border:0;background:none;color:var(--mute);border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.xbtn:hover{background:var(--paper);color:var(--bad)}
+.qfoot{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.qtot{display:grid;grid-template-columns:auto auto;gap:8px 28px;margin:0;min-width:260px;font-variant-numeric:tabular-nums}
+.qtot dt{color:var(--ink);display:flex;align-items:center;gap:8px}
+.qtot dd{margin:0;text-align:right}
+.qtot .tt{font-weight:700;font-size:17px;padding-top:10px;border-top:1px solid var(--line)}
+[data-theme="monochrome"] :is(.qin,.qsel){border-radius:var(--mono-control)}
+[data-theme="monochrome"] .yn button{border-radius:var(--mono-control)}
+@media (max-width:860px){.rcard{padding:16px}.qfoot{flex-direction:column;align-items:stretch}.qtot{min-width:0}}
+.qin[data-qr=qty]{max-width:90px}.qin[data-qr=cost]{max-width:130px}.qin[data-qr=margin]{max-width:76px}.qin[data-qr=note]{max-width:160px}
+.qtot dd{display:flex;align-items:center;justify-content:flex-end}
+.qtab{min-width:860px}.qtab th{white-space:normal;vertical-align:bottom}.qtab .qdesc{min-width:200px}.qin[data-qr=note]{min-width:100px;max-width:140px}
