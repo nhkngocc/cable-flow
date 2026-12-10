@@ -49,7 +49,7 @@ Từ Tổng quan có thể mở Quản trị (`#/admin`) để cập nhật tồ
 - Gợi ý mã cáp và gợi ý lại đang chạy bằng quy tắc trong trình duyệt (`RecAPI` trong js/items.js), chưa gọi AI thật. Khi có backend, thay thân hàm `RecAPI.regenerate` bằng request tới API với cùng định dạng.
 - File Excel báo giá có công thức (thành tiền, cộng, VAT) nên sửa trực tiếp trong Excel được.
 - Dữ liệu lưu trong localStorage của từng trình duyệt.
-- Giao diện duy nhất: Minimal Monochrome (css/theme.css ghi đè lên css/styles.css). Đã bỏ giao diện Warm và nút chọn giao diện.
+- Giao diện duy nhất: bản cam (Warm Editorial) trong css/styles.css. Đã bỏ giao diện Minimal Monochrome và nút chọn giao diện. Trang Tổng quan hiển thị danh sách dạng hàng trên màn hình rộng, dạng thẻ trên điện thoại/tablet.
 
 ## Deploy
 Mỗi lần push lên nhánh `main`, Vercel tự build lại và cập nhật link.
