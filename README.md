@@ -19,6 +19,19 @@ Chạy `preview` sau khi build để kiểm tra bản build cục bộ.
 
 Dữ liệu demo lưu theo origin của trình duyệt. Dùng lại cùng hostname và cổng nếu muốn giữ cùng bộ dữ liệu giữa các lần chạy.
 
+## Supabase client (Phase 2)
+
+Tạo `.env.local` từ `.env.example`. Điền URL dự án và publishable key từ
+Supabase Dashboard. Với dự án CableFlow, URL là
+`https://yeqokhcpljzxcvwwobyk.supabase.co`.
+Các biến `VITE_*` được đưa vào mã chạy trên trình duyệt. Chỉ dùng publishable
+key, giữ secret key, service role key và mật khẩu database ở phía máy chủ.
+
+Chạy `pnpm run check:supabase` để kiểm tra khởi tạo SDK và gọi Auth health
+qua HTTP GET. Kết quả HTTP 2xx xác minh endpoint và key ở mức health check.
+Luồng demo vẫn dùng localStorage. Khi thiếu cấu hình, client là `null`.
+Sau khi đổi biến môi trường, khởi động lại Vite.
+
 ## Cấu trúc
 ```
 public/assets/logo-dng*.png  Logo DNG (bản màu cam và bản trắng)
