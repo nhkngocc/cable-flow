@@ -38,13 +38,115 @@ function checkFiles(list){const ok=[],bad=[];
  });return{ok,bad}}
 const fileChips=(files,del)=>files.map((f,i)=>`<span class="fchip">${I.file}<span>${esc(f.name)}</span><small>${fsize(f.size)}</small>${del?`<button type="button" class="fdel" data-act="${del}" data-i="${i}" aria-label="Bỏ file ${esc(f.name)}">×</button>`:''}</span>`).join('');
 
-/* Tính báo giá: chỉ bằng code, AI không tham gia */
-function quoteCalc(q){const unit=q.cost*(1+q.margin/100),sub=unit*q.qty,tax=sub*q.vat/100;return{unit,sub,tax,total:sub+tax}}
+/* Giá trị thập phân chính xác, trả chuỗi để lưu và xuất mà không qua Number. */
+function quoteDecimal(value, integerDigits, scale) {
+ const text = String(value ?? '').trim();
+ const match = /^(?:([0-9]+)(?:\.([0-9]+))?|\.([0-9]+))$/.exec(text);
+ if (!match) return null;
+ const whole = (match[1] || '0').replace(/^0+(?=\d)/, '');
+ const fraction = (match[2] || match[3] || '').replace(/0+$/, '');
+ if (whole.length > integerDigits || fraction.length > scale) return null;
+ return { digits: BigInt(whole + fraction), scale: fraction.length };
+}
+
+function addQuoteDecimals(left, right) {
+ const scale = Math.max(left.scale, right.scale);
+ return {
+  digits: left.digits * 10n ** BigInt(scale - left.scale) +
+          right.digits * 10n ** BigInt(scale - right.scale),
+  scale
+ };
+}
+
+function multiplyQuoteDecimals(left, right) {
+ return { digits: left.digits * right.digits, scale: left.scale + right.scale };
+}
+
+function formatQuoteDecimal({digits, scale}) {
+ const value = String(digits).padStart(scale + 1, '0');
+ if (!scale) return value;
+ const fraction = value.slice(-scale).replace(/0+$/, '');
+ return fraction ? value.slice(0, -scale) + '.' + fraction : value.slice(0, -scale);
+}
+
+function quoteLineInput(line) {
+ return {
+  qty: quoteDecimal(line.qty, 11, 3),
+  cost: quoteDecimal(line.cost, 12, 4),
+  margin: quoteDecimal(line.margin, 5, 4)
+ };
+}
+
+function quoteCalc(q) {
+ const vat = quoteDecimal(q.vat, 3, 4);
+ if (!vat || vat.digits > 100n * 10n ** BigInt(vat.scale)) return null;
+ const source = q.lines ?? [q];
+ if (!source.length) return null;
+ let subtotal = { digits: 0n, scale: 0 };
+ const lines = [];
+ for (const line of source) {
+  const {qty, cost, margin} = quoteLineInput(line);
+  if (!qty || !qty.digits || !cost || !margin) return null;
+  const multiplier = addQuoteDecimals(
+   { digits: 1n, scale: 0 },
+   { digits: margin.digits, scale: margin.scale + 2 }
+  );
+  const unit = multiplyQuoteDecimals(cost, multiplier);
+  const lineTotal = multiplyQuoteDecimals(unit, qty);
+  subtotal = addQuoteDecimals(subtotal, lineTotal);
+  lines.push({
+   description: line.description ?? line.code,
+   measure: line.measure ?? 'm',
+   qty: formatQuoteDecimal(qty),
+   unit: formatQuoteDecimal(unit),
+   total: formatQuoteDecimal(lineTotal),
+   note: line.note || ''
+  });
+ }
+ const tax = multiplyQuoteDecimals(subtotal, { digits: vat.digits, scale: vat.scale + 2 });
+ return {
+  lines,
+  unit: lines[0].unit,
+  sub: formatQuoteDecimal(subtotal),
+  vat: formatQuoteDecimal(vat),
+  tax: formatQuoteDecimal(tax),
+  total: formatQuoteDecimal(addQuoteDecimals(subtotal, tax))
+ };
+}
+
+function quoteStockWarning(stock, qty) {
+ if (stock == null) return 'Chưa có dữ liệu tồn kho. Vẫn có thể báo giá thủ công.';
+ if (stock === 0) return 'Sản phẩm có tồn kho bằng 0. Vẫn có thể báo giá thủ công.';
+ const available = quoteDecimal(stock, 11, 3);
+ if (available && qty && qty.digits * 10n ** BigInt(available.scale) >
+     available.digits * 10n ** BigInt(qty.scale)) {
+  return 'Số lượng vượt tồn kho ' + formatQuoteDecimal(available) + ' m. Vẫn có thể báo giá thủ công.';
+ }
+ return '';
+}
+
+function quoteMoney(value) {
+ if (value == null) return '—';
+ const [whole, fraction] = value.split('.');
+ return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction ? ',' + fraction : '') + ' đ';
+}
+
+function customerQuote(e) {
+ const q = e.quote;
+ const calculation = quoteCalc(q);
+ if (!calculation) throw new Error('Báo giá thiếu giá vốn hoặc có giá trị không hợp lệ.');
+ return {
+  no: q.no, date: q.t, preparedBy: q.by, enquiryNo: e.id,
+  customer: e.cust, contact: e.contact, ...calculation
+ };
+}
 
 /* Nạp thư viện SheetJS khi cần (đọc file tồn kho, xuất Excel) */
 let xlsxP=null;
 function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);
  if(!xlsxP)xlsxP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  s.integrity='sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+  s.crossOrigin='anonymous';s.referrerPolicy='no-referrer';
   s.onload=()=>res(window.XLSX);s.onerror=()=>{xlsxP=null;rej(new Error('Không tải được thư viện Excel'))};document.head.appendChild(s)});
  return xlsxP}
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}

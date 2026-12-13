@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { createAuthService } from './auth.mjs';
 
 export function createSupabaseClient(env, fetchImpl = globalThis.fetch) {
  const url = env.VITE_SUPABASE_URL?.trim();
@@ -18,3 +19,5 @@ export function createSupabaseClient(env, fetchImpl = globalThis.fetch) {
 }
 
 export const supabase = import.meta.env ? createSupabaseClient(import.meta.env) : null;
+
+export const auth = supabase ? createAuthService(supabase) : null;
